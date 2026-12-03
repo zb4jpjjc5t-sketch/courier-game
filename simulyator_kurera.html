@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Симулятор курьера</title>
+<style>
+:root{color-scheme:dark;--bg:#101820;--panel:#1b2935;--line:#344654;--muted:#a9bac6;--accent:#2788e8}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f3f7fa;font:16px system-ui,Arial,sans-serif}
+main{max-width:760px;margin:auto;padding:18px;display:grid;gap:14px}
+header,.stats,.tabs{display:flex;align-items:center;justify-content:space-between;gap:10px}
+h1{font-size:23px;margin:0}small,.muted{color:var(--muted)}
+.balance{font-size:22px;font-weight:800;color:#80d9a1}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr)}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);border-radius:11px;padding:11px;background:var(--panel);color:inherit}
+.tab.active,.primary{background:var(--accent);border-color:var(--accent);color:white;font-weight:700}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:14px}
+.view{display:grid;gap:12px}.hidden{display:none!important}
+.mapwrap{overflow:hidden;border-radius:12px;border:1px solid var(--line)}
+svg{width:100%;height:auto;display:block;background:#dce8d4}
+.order{display:grid;gap:8px}.orderhead{display:flex;justify-content:space-between;gap:10px}
+.orderhead strong:last-child{color:#80d9a1}
+.progress{height:9px;background:#344654;border-radius:20px;overflow:hidden}.progress>div{height:100%;width:0;background:#55b5ff;transition:width .5s}
+.stats{justify-content:flex-start}.stat{flex:1}
+.stat b{display:block;font-size:21px;margin-top:3px}
+#history>div{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
+@media(max-width:440px){main{padding:12px}h1{font-size:20px}.tabs button{font-size:13px;padding:10px 4px}}
+</style>
+</head>
+<body>
+<main>
+<header><div><h1>🛵 Симулятор курьера</h1><small>Твой город • твои доставки</small></div><div style="text-align:right"><small>Баланс</small><div class="balance" id="balance">0 ₽</div></div></header>
+<nav class="tabs">
+<button class="tab active" data-tab="map">🗺️ Карта</button>
+<button class="tab" data-tab="orders">📦 Заказы</button>
+<button class="tab" data-tab="income">💰 Доходы</button>
+<button class="tab" data-tab="transport">🚲 Транспорт</button>
+</nav>
+<section id="map" class="view">
+<div class="stats">
+<div class="panel stat"><small>До доставки</small><b id="timer">—</b></div>
+<div class="panel stat"><small>Статус</small><b id="status" style="font-size:16px">Ожидание</b></div>
+</div>
+<div class="mapwrap">
+<svg viewBox="0 0 360 440" role="img" aria-label="Карта города с кварталами и курьером">
+<rect width="360" height="440" fill="#dce8d4"/>
+<g fill="#e9dfc9" stroke="#fff" stroke-width="3">
+<path d="M0 75H360V98H0ZM0 205H360V228H0ZM0 380H360V403H0ZM65 0H88V440H65ZM235 0H258V440H235Z"/>
+</g>
+<g fill="#b9c9b2" stroke="#fff" stroke-width="2">
+<rect x="7" y="7" width="50" height="58" rx="4"/><rect x="96" y="7" width="57" height="58" rx="4"/><rect x="190" y="7" width="38" height="58" rx="4"/><rect x="266" y="7" width="62" height="58" rx="4"/>
+<rect x="7" y="106" width="50" height="91" rx="4"/><rect x="96" y="106" width="57" height="91" rx="4"/><rect x="190" y="106" width="38" height="91" rx="4"/><rect x="266" y="106" width="62" height="91" rx="4"/>
+<rect x="7" y="236" width="50" height="59" rx="4"/><rect x="96" y="236" width="57" height="59" rx="4"/><rect x="190" y="236" width="38" height="59" rx="4"/><rect x="266" y="236" width="62" height="59" rx="4"/>
+<rect x="7" y="337" width="50" height="37" rx="4"/><rect x="96" y="337" width="57" height="37" rx="4"/><rect x="190" y="337" width="38" height="37" rx="4"/><rect x="266" y="337" width="62" height="37" rx="4"/>
+<rect x="7" y="411" width="50" height="25" rx="4"/><rect x="96" y="411" width="57" height="25" rx="4"/><rect x="190" y="411" width="38" height="25" rx="4"/><rect x="266" y="411" width="62" height="25" rx="4"/>
+</g>
+<g fill="#668064" font-size="8" font-weight="700">
+<text x="15" y="43">ДОМ</text><text x="102" y="43">МАГАЗИН</text><text x="194" y="43">ОФИС</text><text x="273" y="43">КАФЕ</text>
+<text x="15" y="165">ДОМ</text><text x="103" y="165">ПАРК</text><text x="194" y="165">БАНК</text><text x="273" y="165">ДОМ</text>
+<text x="15" y="273">ОФИС</text><text x="103" y="273">ДОМ</text><text x="194" y="273">КАФЕ</text><text x="273" y="273">МАГАЗИН</text>
+<text x="15" y="361">СКЛАД</text><text x="103" y="361">ДОМ</text><text x="194" y="361">ДОМ</text><text x="273" y="361">ПЕКАРНЯ</text>
+</g>
+<path id="route" d="" fill="none" stroke="#2389e8" stroke-width="4" stroke-dasharray="7 5"/>
+<g id="destination" opacity="0"><circle r="13" fill="#f3a12c" stroke="white" stroke-width="3"/><text text-anchor="middle" y="4" font-size="12">📦</text></g>
+<g id="courier" transform="translate(45 270)"><circle r="14" fill="#247bda" stroke="white" stroke-width="3"/><text text-anchor="middle" y="5" font-size="17">🛵</text></g>
+</svg></div>
+<div class="panel"><div style="font-weight:700;margin-bottom:7px">Текущая доставка</div><div id="current" class="muted">Прими заказ — курьер отправится по маршруту!</div><div class="progress" style="margin-top:12px"><div id="progress"></div></div><small id="gameclock">Игровое время: 08:00</small></div>
+</section>
+<section id="orders" class="view hidden">
+<div><strong>Доступные заказы</strong><small class="muted"> — новый заказ появляется после принятия</small></div>
+<div id="orderlist" class="view"></div>
+</section>
+<section id="transport" class="view hidden">
+<div><strong>Твой транспорт</strong><small class="muted"> — покупай транспорт, чтобы быстрее доставлять заказы</small></div>
+<div class="panel">
+  <div style="font-size:13px;color:var(--muted)">Сейчас используешь</div>
+  <div style="font-size:22px;font-weight:800;margin-top:4px" id="vehicle-current">🚶 Пешком</div>
+  <small class="muted" id="vehicle-speed">Обычная скорость</small>
+</div>
+<div id="vehicle-list" class="view"></div>
+</section>
+<section id="income" class="view hidden">
+<div class="panel"><small>Общий заработок</small><div class="balance" id="total">0 ₽</div></div>
+<div class="stats"><div class="panel stat"><small>Доставлено</small><b id="delivered">0</b></div><div class="panel stat"><small>Средний доход</small><b id="average">0 ₽</b></div></div>
+<div class="panel"><strong>История доставок</strong><div id="history" class="muted" style="margin-top:8px">Пока нет доставок.</div></div>
+</section>
+</main>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+let balance=0,delivered=0,active=null,progress=0,clock=480,history=[],nextId=1,orders=[];
+let vehicleIndex=0;
+const vehicles=[
+ {name:'Пешком',emoji:'🚶',price:0,mult:1,desc:'Начальный транспорт'},
+ {name:'Велосипед',emoji:'🚲',price:500,mult:1.5,desc:'В 1,5 раза быстрее'},
+ {name:'Мопед',emoji:'🛵',price:1800,mult:2,desc:'В 2 раза быстрее'},
+ {name:'Автобус',emoji:'🚌',price:3500,mult:2.4,desc:'В 2,4 раза быстрее'},
+ {name:'Машина',emoji:'🚗',price:7000,mult:3,desc:'В 3 раза быстрее'}
+];
+const places=[
+['Улица Лесная, 12','Кафе «Бодрый день»',280,150],
+['Проспект Мира, 8','Магазин продуктов',120,350],
+['Улица Солнечная, 21','Жилой дом',280,270],
+['Улица Центральная, 4','Офисный центр',210,85],
+['Улица Парковая, 15','Парк и кафе',120,215],
+['Площадь Победы, 2','Торговый центр',45,150],
+['Улица Речная, 6','Жилой комплекс',280,350],
+['Проспект Южный, 19','Пекарня',45,350]
+];
+function newOrder(){const p=places[Math.floor(Math.random()*places.length)];const base=60+Math.floor(Math.random()*121);return {id:nextId++,name:p[1],address:p[0],x:p[2],y:p[3],pay:180+Math.floor(Math.random()*270),seconds:Math.max(20,Math.round(base/vehicles[vehicleIndex].mult))}}
+function refill(){while(orders.length<3)orders.push(newOrder());renderOrders()}
+function renderOrders(){
+ $('orderlist').innerHTML=orders.map(o=>`<div class="panel order"><div class="orderhead"><strong>Заказ #${o.id}</strong><strong>${o.pay} ₽</strong></div><div>${o.name}</div><small class="muted">📍 ${o.address} · ⏱ ${Math.ceil(o.seconds/60)} мин</small><button class="primary" data-accept="${o.id}" ${active?'disabled':''}>Принять заказ</button></div>`).join('');
+}
+function setTab(tab){['map','orders','income','transport'].forEach(t=>{$(t).classList.toggle('hidden',t!==tab);document.querySelector(`[data-tab="${t}"]`).classList.toggle('active',t===tab)})}
+function renderVehicles(){
+ const current=vehicles[vehicleIndex];
+ $('vehicle-current').textContent=current.emoji+' '+current.name;
+ $('vehicle-speed').textContent=current.desc;
+ $('vehicle-list').innerHTML=vehicles.map((v,i)=>{
+   const owned=i<=vehicleIndex;
+   const selected=i===vehicleIndex;
+   return `<div class="panel order"><div class="orderhead"><strong>${v.emoji} ${v.name}</strong><strong>${v.price===0?'Бесплатно':v.price+' ₽'}</strong></div><small class="muted">${v.desc}</small><button class="${selected?'':'primary'}" data-vehicle="${i}" ${selected?'disabled':''}>${selected?'Используется':owned?'Куплено':'Купить'}</button></div>`;
+ }).join('');
+}
+$('vehicle-list').addEventListener('click',e=>{
+ const b=e.target.closest('[data-vehicle]');if(!b)return;
+ const i=Number(b.dataset.vehicle),v=vehicles[i];
+ if(i<=vehicleIndex||i!==vehicleIndex+1||balance<v.price)return;
+ balance-=v.price;vehicleIndex=i;updateMoney();renderVehicles();
+});
+document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.tab)));
+$('orderlist').addEventListener('click',e=>{
+ const b=e.target.closest('[data-accept]');if(!b||active)return;
+ const i=orders.findIndex(o=>o.id===Number(b.dataset.accept));if(i<0)return;
+ active=orders.splice(i,1)[0];progress=0;
+ const d=active;
+ $('status').textContent='В пути 🛵';$('current').textContent=`Заказ #${d.id}: ${d.name}, ${d.address}`;
+ $('route').setAttribute('d',`M45 270 L45 215 L120 215 L120 85 L210 85 L210 150 L${d.x} ${d.y}`);
+ $('destination').setAttribute('transform',`translate(${d.x} ${d.y})`);$('destination').setAttribute('opacity','1');
+ refill();renderOrders();setTab('map');
+});
+function updateMoney(){
+ $('balance').textContent=balance+' ₽';$('total').textContent=balance+' ₽';$('delivered').textContent=delivered;
+ $('average').textContent=(delivered?Math.round(balance/delivered):0)+' ₽';
+ $('history').innerHTML=history.length?history.slice(0,15).map(h=>`<div><span>${h.name}</span><b>+${h.pay} ₽</b></div>`).join(''):'Пока нет доставок.';
+}
+function finish(){
+ balance+=active.pay;delivered++;history.unshift({name:active.name,pay:active.pay});
+ active=null;progress=0;$('status').textContent='Готов к заказу';$('current').textContent='Доставка завершена! Новый заказ уже появился.';
+ $('timer').textContent='Готово!';$('progress').style.width='100%';$('route').setAttribute('d','');$('destination').setAttribute('opacity','0');
+ $('courier').setAttribute('transform','translate(45 270)');refill();updateMoney();
+}
+function tick(){
+ clock=(clock+1)%1440;$('gameclock').textContent='Игровое время: '+String(Math.floor(clock/60)).padStart(2,'0')+':'+String(clock%60).padStart(2,'0');
+ if(!active)return;
+ progress+=1/active.seconds;const p=Math.min(1,progress),x=45+(active.x-45)*p,y=270+(active.y-270)*p;
+ $('courier').setAttribute('transform',`translate(${x} ${y})`);$('progress').style.width=(p*100)+'%';
+ const left=Math.max(0,Math.ceil(active.seconds*(1-p)));$('timer').textContent=`${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}`;
+ if(p>=1)finish();
+}
+refill();updateMoney();renderVehicles();setInterval(tick,1000);
+})();
+</script>
+</body></html>
